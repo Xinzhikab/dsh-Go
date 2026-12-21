@@ -243,6 +243,19 @@ class PersonalBuildTest(unittest.TestCase):
         self.assertIn("dist/t3-personal/*.apk", workflow)
         self.assertNotIn("path: dist/", workflow)
 
+    def test_apksigner_v3_report_keeps_exact_certificate_check(self):
+        apk = self.root / "v3.apk"
+        with zipfile.ZipFile(apk, "w") as archive:
+            archive.writestr("classes.dex", b"fixture")
+        badge = f"package: name='{personal.PACKAGE}'\napplication-label:'{personal.NAME}'\n"
+        signed = "V3.0 Signer: certificate SHA-256 digest: " + "a" * 64 + "\n"
+        with patch.object(personal.subprocess, "check_output", side_effect=[badge, signed]):
+            personal.verify_apk(apk, "aapt2", "apksigner", {}, "a" * 64)
+        for report in (signed, signed + "V3.0 Signer: certificate SHA-256 digest: " + "b" * 64 + "\n", ""):
+            with self.subTest(report=report), patch.object(personal.subprocess, "check_output", side_effect=[badge, report]):
+                with self.assertRaisesRegex(ValueError, "certificate"):
+                    personal.verify_apk(apk, "aapt2", "apksigner", {}, "b" * 64)
+
 
 if __name__ == "__main__":
     unittest.main()

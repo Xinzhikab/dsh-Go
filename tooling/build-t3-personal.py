@@ -239,8 +239,10 @@ def verify_apk(apk, aapt2, apksigner, expected, certificate):
     if f"package: name='{PACKAGE}'" not in badge or f"application-label:'{NAME}'" not in badge:
         raise ValueError("APK identity/label verification failed")
     signed = subprocess.check_output([str(apksigner), "verify", "--print-certs", str(apk)], text=True)
-    fingerprints = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]+)", signed)
-    if [fingerprint.lower() for fingerprint in fingerprints] != [certificate]:
+    fingerprints = re.findall(
+        r"^(?:Signer #\d+|V\d+(?:\.\d+)? Signer:) certificate SHA-256 digest: ([0-9a-fA-F]{64})$",
+        signed, re.M)
+    if not fingerprints or {fingerprint.lower() for fingerprint in fingerprints} != {certificate}:
         print("Expected public certificate SHA256:", certificate, flush=True)
         print("apksigner public verification report:", signed, flush=True)
         raise ValueError("APK was not signed with the configured personal certificate")
