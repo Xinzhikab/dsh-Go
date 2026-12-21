@@ -311,6 +311,7 @@ def main():
         # Same release sourceSets as build-apk.sh; reuse its pinned native helpers
         # instead of rebuilding them, and do not consult HOME/keys or beta tokens.
         run([flutter, "build", "apk", "--release", "--flavor", "arm64",
+              "--no-tree-shake-icons",
              "--target-platform", "android-arm64", "--build-number", args.build_number,
              f"--dart-define=DSH_APP_VERSION={TAG[1:]}+{args.build_number}",
              "--dart-define=DSH_UPDATE_CHANNEL=run", "--dart-define=DSH_UPDATE_MIRROR=",
