@@ -59,7 +59,8 @@ class T3IoTransport implements T3Transport {
   @override
   Future<T3Socket> connect(Uri uri) async {
     var expired = false;
-    final opening = WebSocket.connect(uri.toString(), customClient: _http);
+    final opening = WebSocket.connect(uri.toString(),
+        customClient: _NoRedirectUpgradeClient(_http));
     opening.then((socket) {
       if (expired) unawaited(socket.close());
     }, onError: (Object _) {});
@@ -73,6 +74,26 @@ class T3IoTransport implements T3Transport {
 
   @override
   Future<void> close() async => _http.close(force: true);
+}
+
+// WebSocket.connect owns the standard handshake but does not disable HTTP
+// redirects. Set the request policy before it can send a one-time ticket.
+class _NoRedirectUpgradeClient implements HttpClient {
+  _NoRedirectUpgradeClient(this.delegate);
+  final HttpClient delegate;
+
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async {
+    final request = await delegate.openUrl(method, url);
+    request.followRedirects = false;
+    return request;
+  }
+
+  @override
+  void close({bool force = false}) => delegate.close(force: force);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _IoSocket implements T3Socket {

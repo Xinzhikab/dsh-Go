@@ -201,10 +201,16 @@ def main():
         client = stage / "packages/t3_client"
         dart = str(Path(flutter).resolve().with_name("dart"))
         run([dart, "pub", "get"], client, env)
-        run([dart, "analyze"], client, env)
-        run([dart, "test"], client, env)
-        run([flutter, "analyze"], app, env)
-        run([flutter, "test", "test/t3"], app, env)
+        checks = (([dart, "analyze"], client), ([dart, "test"], client),
+                  ([flutter, "analyze"], app), ([flutter, "test", "test/t3"], app))
+        failed = []
+        for command, directory in checks:
+            try:
+                run(command, directory, env)
+            except subprocess.CalledProcessError:
+                failed.append(" ".join(command))
+        if failed:
+            raise RuntimeError("Preview checks failed: " + "; ".join(failed))
         sdk_path = Path(flutter).resolve().parent.parent
         (app / "android/local.properties").write_text(
             f"sdk.dir={Path(sdk).resolve()}\nflutter.sdk={sdk_path}\n", encoding="utf-8")
