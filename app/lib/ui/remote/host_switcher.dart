@@ -11,6 +11,7 @@ import '../../state/computers_state.dart';
 import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart';
 import '../../state/slim_mode_state.dart';
+import '../../state/t3_hosts_state.dart';
 import '../../state/unified_hosts.dart';
 import '../common/app_sheet.dart';
 import '../common/sheet_title_bar.dart';
@@ -21,6 +22,7 @@ import '../onboarding/local_install.dart';
 import '../settings/settings_widgets.dart';
 import '../theme/app_icons.dart';
 import '../theme/theme.dart';
+import '../t3/t3_host_section.dart';
 import 'agent_backend_section.dart';
 import 'host_key_dialog.dart';
 import 'host_status.dart';
@@ -90,6 +92,7 @@ class HostSheet extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
     final active = ref.watch(activeHostProvider);
+    final t3Selected = ref.watch(t3HostsProvider.select((state) => state.selectedId != null));
     final ssh = ref.watch(hostsProvider.select((s) => s.ssh));
     final computers = ref.watch(computersProvider.select((s) => s.computers));
     final onThisComputer = ref.watch(thisHostPlaceProvider) != null;
@@ -99,7 +102,7 @@ class HostSheet extends ConsumerWidget {
     final companion = ref.watch(slimModeProvider.select((s) => s.shows(SlimFeature.companion)));
 
     Future<void> pick(HostRef host) async {
-      if (host == active) {
+      if (host == active && !t3Selected) {
         Navigator.of(context).pop();
         return;
       }
@@ -137,7 +140,7 @@ class HostSheet extends ConsumerWidget {
                       host: HostRef.local,
                       title: l10n.commonThisPhone,
                       subtitle: l10n.remoteThisPhoneDsh,
-                      active: active.isLocal,
+                       active: !t3Selected && active.isLocal,
                       onTap: localMissing ? installLocal : () => pick(HostRef.local),
                     ),
                   if (onThisComputer)
@@ -145,7 +148,7 @@ class HostSheet extends ConsumerWidget {
                       host: HostRef.thisComputer,
                       title: l10n.computerThisComputer,
                       subtitle: '',
-                      active: active.isThisComputer,
+                       active: !t3Selected && active.isThisComputer,
                       onTap: () => pick(HostRef.thisComputer),
                     ),
                   for (final c in computers)
@@ -155,7 +158,7 @@ class HostSheet extends ConsumerWidget {
                         host: HostRef.computer(c.id),
                         title: c.name,
                         subtitle: unifiedComputerSubtitle(c, matchingRelay: matchedRelay, l10n: l10n),
-                        active: active == HostRef.computer(c.id),
+                         active: !t3Selected && active == HostRef.computer(c.id),
                         relay: matchedRelay != null && matchedRelay.online ? matchedRelay : null,
                         onTap: () => pick(HostRef.computer(c.id)),
                       );
@@ -165,7 +168,7 @@ class HostSheet extends ConsumerWidget {
                       host: HostRef.ssh(h.id),
                       title: h.name,
                       subtitle: 'SSH · ${h.address}',
-                      active: active == HostRef.ssh(h.id),
+                       active: !t3Selected && active == HostRef.ssh(h.id),
                       onTap: () => pick(HostRef.ssh(h.id)),
                     ),
                   for (final h in unmergedRelays)
@@ -175,13 +178,14 @@ class HostSheet extends ConsumerWidget {
                       subtitle: h.platform == null
                           ? l10n.remoteRemoteLabel
                           : l10n.remoteRemotePlatform(RelayHost.platformLabel(h.platform!)),
-                      active: active == HostRef.relay(h.id),
+                       active: !t3Selected && active == HostRef.relay(h.id),
                       relay: h,
                       onTap: () => pick(HostRef.relay(h.id, name: h.name)),
                     ),
                 ],
               ),
-              const AgentBackendSection(),
+               const T3HostSection(),
+               if (!t3Selected) const AgentBackendSection(),
               SheetGroup(
                 margin: const EdgeInsets.fromLTRB(SheetTitleBar.inset, 0, SheetTitleBar.inset, 12),
                 children: [

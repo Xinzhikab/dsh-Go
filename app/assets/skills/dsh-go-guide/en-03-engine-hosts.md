@@ -123,6 +123,14 @@ It's in Settings too:
 
 On launch, the app reconnects to the host you used last. To start on this phone every time, turn off **Connect to the last host** on the remote hosts page; saved hosts stay, and you can connect to them by hand any time.
 
+## Connect a T3 environment
+
+First-run setup offers **Connect T3 environment** without installing a local engine or connecting to DSH. Existing users add and select environments in the T3 group under **Switch host**. Enter a name, host address and a pairing credential generated on the T3 host. The app exchanges it for a Bearer access token through the official endpoint and keeps it in system secure storage; it does not read an existing host login.
+
+Direct HTTPS is supported. HTTP requires explicitly allowing a trusted private-network IP and is unencrypted. T3 Connect cloud sign-in and DPoP credentials are not supported. When the token expires, generate a fresh pairing credential on the host and pair the same environment again from the host switcher.
+
+Selecting the environment replaces the project and thread directory with the host’s existing T3 threads. Read history and live text, send text, stop the observed run, and answer approvals with host-provided options. No second agent or copied DSH session is created. Creating threads, answering questions, uploading images and some tool details still require the original T3 client. Disconnected content is marked potentially stale; **Reconnect** fetches a fresh view. Unknown writes are not replayed: check the original thread history before acknowledging. Leaving the app, switching hosts or removing this device’s connection does not stop host runs.
+
 ## Add an SSH host
 
 The host needs SSH enabled and DSH installed (`npm i -g @deepseek-ai/dsh`).

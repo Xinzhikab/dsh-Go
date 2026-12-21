@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
+import '../../l10n/t3_text.dart';
 import '../../performance/performance_state.dart';
 import '../../runtime/local_footprint.dart';
 import '../../runtime/runtime_state.dart';
@@ -41,10 +42,11 @@ enum RuntimeOption { local, remote, tavern }
 /// person picks one. A build without the native runtime
 /// ([LocalRuntimeState.available]) greys 本机 out and goes on with 远程主机.
 class RuntimeChoiceView extends ConsumerStatefulWidget {
-  const RuntimeChoiceView({super.key, required this.onLocal, required this.onRemote, this.onTavern, this.leading});
+  const RuntimeChoiceView({super.key, required this.onLocal, required this.onRemote, this.onTavern, this.onT3, this.leading});
 
   final VoidCallback onLocal;
   final VoidCallback onRemote;
+  final VoidCallback? onT3;
 
   /// 和角色聊天 (first run only): 酒馆, with nothing installed. Null: no such
   /// card, and the question stays where DSH runs.
@@ -140,6 +142,7 @@ class _RuntimeChoiceViewState extends ConsumerState<RuntimeChoiceView> {
           },
           child: Text(l10n.commonContinue),
         ),
+        if (widget.onT3 != null) TextButton(onPressed: widget.onT3, child: Text(T3Text(context).add)),
       ],
     );
   }

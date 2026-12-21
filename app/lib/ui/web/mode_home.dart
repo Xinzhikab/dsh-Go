@@ -9,10 +9,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../runtime/android_background_turns.dart';
 import '../../state/sessions_state.dart';
+import '../../state/t3_hosts_state.dart';
 import '../../state/ui_mode_state.dart';
 import '../modes/mode_switch.dart';
 import '../shell/home_shell.dart';
 import '../theme/theme.dart';
+import '../t3/t3_shell.dart';
 import 'web_home.dart';
 import 'web_target.dart';
 
@@ -36,6 +38,11 @@ class _ModeHomeState extends ConsumerState<ModeHome> {
 
   @override
   Widget build(BuildContext context) {
+    final t3 = ref.watch(t3HostsProvider);
+    if (!t3.loaded && t3.errorCode == null) return const AppBackdrop(child: SizedBox.expand());
+    // A T3 environment owns the whole directory and chat surface. Do not mount
+    // DSH's WebHome, agent state, toolbars, or background input handlers behind it.
+    if (t3.selected case final environment?) return T3Shell(key: ValueKey(environment.id));
     ref.watch(androidBackgroundTurnsProvider);
     final mode = ref.watch(uiModeProvider);
     if (!mode.loaded) {

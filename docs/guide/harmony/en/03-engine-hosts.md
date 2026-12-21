@@ -12,6 +12,12 @@ The first time you open the app, choose how to use it:
 
 You can add DSH to this phone anytime: tap **Install runtime** on the engine page, or tap **This phone** when switching hosts. Stay on that page while it installs; it starts once installed.
 
+## Connect a T3 environment
+
+First-run setup offers **Connect T3 environment** without a local runtime or DSH account. Later, add and select it in the T3 group under **Switch host**. Enter a host address and a pairing credential generated on the T3 host. The official endpoint exchanges it for a Bearer token kept only in system secure storage. Direct HTTPS and explicitly allowed trusted-LAN HTTP are supported; T3 Connect cloud sign-in and DPoP are not. Pair again when the token expires.
+
+The native directory shows existing T3 projects and threads. Read history and live text, send text, stop the observed run and answer approvals with host-provided options. Creating threads, answering questions, images and some tool details require the original T3 client. Reconnect after disconnection. Unknown writes are never replayed automatically: check the original history first. Switching hosts, leaving or removing a connection does not stop T3 runs or copy threads into DSH.
+
 ## This phone's engine
 
 <!-- nav: commonSettings,hubSettingsEngine -->

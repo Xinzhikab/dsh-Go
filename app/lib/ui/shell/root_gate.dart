@@ -25,6 +25,7 @@ import '../../state/notify_state.dart';
 import '../../state/ohos_linux_state.dart';
 import '../../state/onboarding_state.dart';
 import '../../state/settings_state.dart';
+import '../../state/t3_hosts_state.dart';
 import '../../state/ui_mode_state.dart';
 import '../../ui_config/ui_skill.dart';
 import '../../usage/usage_stats.dart';
@@ -33,6 +34,7 @@ import '../onboarding/onboarding_flow.dart';
 import '../onboarding/setup_progress.dart';
 import '../remote/remote_screen.dart';
 import '../theme/theme.dart';
+import '../t3/t3_environment_page.dart';
 import '../web/mode_home.dart';
 import 'brand_mark.dart';
 import 'usage_upgrade_notice.dart';
@@ -319,6 +321,21 @@ class _RootGateState extends ConsumerState<RootGate> {
     _goTo(fromChoice ? OnboardingStep.slim : null);
   }
 
+  Future<void> _useT3() async {
+    if (_pickingRemote) return;
+    _pickingRemote = true;
+    try {
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const T3EnvironmentPage()));
+    } finally {
+      _pickingRemote = false;
+    }
+    if (!mounted || ref.read(t3HostsProvider).selected == null) return;
+    if (_beside) _leaveBeside();
+    await _prefs.setLocalDeclined(true);
+    _autoStartDone = true;
+    _goTo(null);
+  }
+
   /// 「和角色聊天」: 酒馆 talks to the model itself, so it needs neither the
   /// runtime nor a key before the first message (it asks then). The app runs
   /// without the runtime, as on a remote host, until 工作 installs it; every
@@ -347,6 +364,7 @@ class _RootGateState extends ConsumerState<RootGate> {
 
   void _maybeAutoStart() {
     if (_autoStartDone) return;
+    if (ref.read(t3HostsProvider).selected != null) { _autoStartDone = true; return; }
     _autoStartDone = true;
     final settings = ref.read(settingsProvider);
     if (!settings.autoStartLocal) return;
@@ -393,6 +411,7 @@ class _RootGateState extends ConsumerState<RootGate> {
     final settingsLoaded = ref.watch(settingsProvider.select((s) => s.loaded));
     final runtimeLoaded = isDesktop || ref.watch(localRuntimeProvider.select((s) => s.loaded));
     final prefsLoaded = ref.watch(onboardingPrefsProvider.select((p) => p.loaded));
+    final t3Loaded = ref.watch(t3HostsProvider.select((state) => state.loaded || state.errorCode != null));
     // Pre-warm the stored UI mode (native / web) alongside settings & runtime
     // so ModeHome does not flash an extra blank AppBackdrop after _Splash.
     final uiModeLoaded = widget.home != null || ref.watch(uiModeProvider.select((m) => m.loaded));
@@ -445,7 +464,7 @@ class _RootGateState extends ConsumerState<RootGate> {
     }
 
     final Widget child;
-    final loaded = settingsLoaded && runtimeLoaded && prefsLoaded;
+    final loaded = settingsLoaded && runtimeLoaded && prefsLoaded && t3Loaded;
     final RuntimeStatus? runtimeStatus = !isDesktop && !_decided && loaded
         ? ref.read(localRuntimeProvider).status
         : null;
@@ -455,6 +474,7 @@ class _RootGateState extends ConsumerState<RootGate> {
         : (loaded && !isDesktop
               ? () {
                   final settings = ref.read(settingsProvider);
+                  if (ref.read(t3HostsProvider).selected != null && onboardingPrefs!.officialChannelsSeen) return null;
                   return initialOnboardingStep(
                     status: runtimeStatus!,
                     hasApiKey: settings.hasApiKey,
@@ -488,6 +508,7 @@ class _RootGateState extends ConsumerState<RootGate> {
           beside: _beside,
           onLocal: _chooseRuntime ? _chooseLocal : null,
           onTavern: _chooseRuntime ? _chooseTavern : null,
+          onT3: _useT3,
           onSlimDone: _afterSlim,
           onAppearanceDone: _afterAppearance,
           onAccessDone: _afterAccess,

@@ -1,0 +1,57 @@
+name: T3 Host Lab Android Preview
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/t3-native-host]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: t3-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      DSH_MAVEN_MIRRORS: '0'
+      GRADLE_OPTS: -Xmx2560m -XX:MaxMetaspaceSize=768m -Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+        with:
+          flutter-version: '3.47.7'
+          channel: stable
+          cache: true
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: '9.3.1'
+      - name: Prepare the preview image generator
+        run: |
+          python3 -m venv "$RUNNER_TEMP/preview-venv"
+          "$RUNNER_TEMP/preview-venv/bin/pip" install Pillow==13.0.0
+      - name: Check preview build isolation
+        run: |
+          "$RUNNER_TEMP/preview-venv/bin/python" -m unittest tooling/test_build_t3_preview.py
+      # Debug supports remote hosts without runtime/out. No rootfs download/build,
+      # author secrets, companion pack, release publishing or device install occurs.
+      - name: Build isolated remote-only ARM64 debug APK
+        run: |
+          code=$(python3 tooling/build_number.py)
+          "$RUNNER_TEMP/preview-venv/bin/python" tooling/build-t3-preview.py --build-number "$code"
+      - name: Keep preview APK and install notes
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: host-lab-t3-preview-arm64-${{ github.run_number }}
+          path: dist/t3-preview/
+          if-no-files-found: error
+          retention-days: 14

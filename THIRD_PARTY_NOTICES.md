@@ -9,6 +9,10 @@
 
 ## 一、复制或改写进源码的代码
 
+### T3 Code 协议互操作参考（MIT）
+
+`packages/t3_client/` 是独立编写的 Dart 客户端，不包含 T3 Code 的 TypeScript 实现；端点、消息字段和测试报文依据公开契约实现互操作。参考来源为 https://github.com/pingdotgg/t3code ，提交 `79bf7b20af7f6d35b8f3bb240e99a449e604a880` 的 `packages/contracts/`、`packages/client-runtime/` 及其 Effect RPC 契约。参考项目版权为 Copyright (c) 2026 T3 Tools Inc.，MIT 许可全文与来源说明保留在 `packages/t3_client/NOTICE`；本实现沿用本项目 AGPL-3.0 许可。不使用 T3 Code 的商标或品牌素材。
+
 ### Phase（MIT，作者授权）
 
 | 项 | 内容 |

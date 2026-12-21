@@ -1,0 +1,10 @@
+{
+  "request": {"_tag":"Request","id":"1","tag":"orchestration.dispatchCommand","payload":{"type":"run.interrupt","commandId":"command:1","threadId":"thread:1","runId":"run:1"},"headers":[]},
+  "chunk": {"_tag":"Chunk","requestId":"1","values":[{"kind":"event","sequence":83,"event":{"type":"message.updated","payload":{"message":{"id":"message:1","text":"hello"}}}}]},
+  "success": {"_tag":"Exit","requestId":"1","exit":{"_tag":"Success","value":{"sequence":84}}},
+  "failure": {"_tag":"Exit","requestId":"1","exit":{"_tag":"Failure","cause":[{"_tag":"Fail","error":{"_tag":"EnvironmentAuthorizationError","requiredScope":"orchestration:operate","message":"not allowed"}}]}},
+  "interrupt": {"_tag":"Interrupt","requestId":"1"},
+  "ack": {"_tag":"Ack","requestId":"1"},
+  "ping": {"_tag":"Ping"},
+  "pong": {"_tag":"Pong"}
+}

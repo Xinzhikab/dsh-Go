@@ -143,6 +143,8 @@ DeepSeek 对话导入由 `packages/dsh_client/lib/src/deepseek_import_api.dart` 
 
 ### 2.3 六条贯穿主线与不可破契约
 
+T3 环境独立于 DSH Host：`ui/remote/host_switcher.dart` / 首次引导 → `state/t3_hosts_state.dart`（环境选择、系统安全存储 token）→ `ui/web/mode_home.dart` 替换为 `ui/t3/t3_shell.dart` → `state/t3_workspace_state.dart` → `packages/t3_client/`（官方 Bearer 配对、HTTP 快照、Effect RPC 订阅）。原 T3 threadId 不复制为 DSH/agent 会话；序列为全环境游标，不要求相邻；未知写以安全存储标记阻止重发，离开仅取消观察。当前仅直连、已有会话和服务器 options 审批；T3 Connect、问题回答、图片与新建会话不在此入口支持范围。回归：`(cd app && flutter test test/t3/)`、`(cd packages/t3_client && dart test)`。
+
 1. **对话流**：UI → `app/lib/state/chat_state.dart`（`autoDispose.family(sessionId)`）→ `DshClient.prompt`（`POST /api/session/prompt`）；下行由引擎 `$events` 经 `DshMux`（首帧必为 `ready`）→ `DshClient.watch()` → `ChatTranscript.apply()` → `ChatState` → `ChatList` + `ChatRowsCache`。
    - 失败回合继续：`session/control` → 共享 `SessionControlHub` → `SessionPanelsController` → `ChatState.conversationContinuation`；control 变化不重启 follow，延迟的 follow 快照不覆盖实时资格。`DshClient.continueConversation` 经 `conversation_continuation_api.dart` 发送空 `session/prompt`，主机复核队列与可继续性，拒绝仍保留原错误。
    - *不变量*：业务错误走 HTTP 200 + `result.ok:false`（区分 `DshRemoteException` 与管道故障 `DshCarrierRefusedException`）；每世代先快照、durable 事件 `seq` 严格连续；审批/提问经 `$events/result` 应答并按 `eventId` 去重，发送结果未知重发复用 `requestId`。**流式性能红线**：`ChatScreen.build` 仅 watch 单个 `select` 元组，全量 `ChatState` 仅在 `ChatList.build` watch；`ChatRowsCache` 仅 draft 变化不清 `_built`；抽屉滑动时聊天不得重建。

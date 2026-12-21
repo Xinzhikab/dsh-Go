@@ -60,6 +60,8 @@ dependencies:
     path: ../packages/dsh_remote
   dsh_tavern:
     path: ../packages/dsh_tavern
+  t3_client:
+    path: ../packages/t3_client
   # Files only: what the app installs on a computer to run agents there.
   dsh_agent_host:
     path: ../runtime/agent-host

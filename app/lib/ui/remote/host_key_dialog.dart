@@ -6,6 +6,7 @@ import '../../l10n/l10n.dart';
 import '../../remote/ssh/ssh_link.dart';
 import '../../state/connection_state.dart';
 import '../../state/hosts_state.dart';
+import '../../state/t3_hosts_state.dart';
 import '../common/app_dialog.dart';
 import '../theme/theme.dart';
 
@@ -167,6 +168,9 @@ Future<bool> activateHost(BuildContext context, WidgetRef ref, HostRef host) asy
       }
     }
   }
+  final t3 = ref.read(t3HostsProvider.notifier);
+  await t3.ready;
+  if (ref.read(t3HostsProvider).selectedId != null) await t3.select(null);
   ref.read(activeHostProvider.notifier).select(host);
   return true;
 }
