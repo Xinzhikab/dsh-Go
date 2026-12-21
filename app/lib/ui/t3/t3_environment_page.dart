@@ -64,7 +64,7 @@ class _T3EnvironmentPageState extends ConsumerState<T3EnvironmentPage> {
           OutlinedButton.icon(
             onPressed: _working ? null : () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const T3ConnectPage(fromEnvironmentPage: true))),
-            icon: const Icon(Icons.cloud), child: Text(text.connectCloud)),
+             icon: const Icon(Icons.cloud), label: Text(text.connectCloud)),
           const SizedBox(height: 20),
           TextField(controller: _name, enabled: !_working, decoration: InputDecoration(labelText: text.title)),
           const SizedBox(height: 12),

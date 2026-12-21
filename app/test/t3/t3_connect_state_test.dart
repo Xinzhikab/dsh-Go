@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/state/t3_connect_state.dart';
+import 'package:dsh_app/remote/secret_store.dart';
 import 'package:dsh_app/state/t3_hosts_state.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

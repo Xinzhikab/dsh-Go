@@ -70,7 +70,7 @@ class T3ConnectClerkPlugin : FlutterPlugin, ActivityAware, MethodChannel.MethodC
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
-            "status" -> result.success(account())
+            "status" -> result.success(mapOf("account" to account()))
             "signIn" -> signIn(result)
             "getToken" -> getToken(result)
             "signOut" -> signOut(result)

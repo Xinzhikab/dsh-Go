@@ -1,4 +1,5 @@
 import 'package:dsh_app/remote/t3/clerk_auth.dart';
+import 'package:t3_client/t3_client.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
