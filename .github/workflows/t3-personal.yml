@@ -2,6 +2,8 @@ name: DSH Go T3 Personal Full Android
 
 on:
   workflow_dispatch:
+  push:
+    branches: [feat/t3-native-host]
 
 permissions:
   contents: read

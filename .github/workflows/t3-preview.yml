@@ -2,8 +2,6 @@ name: T3 Host Lab Android Preview
 
 on:
   workflow_dispatch:
-  push:
-    branches: [feat/t3-native-host]
 
 permissions:
   contents: read
