@@ -4,6 +4,7 @@ import 'package:dsh_app/state/t3_workspace_state.dart';
 import 'package:dsh_app/ui/t3/t3_environment_page.dart';
 import 'package:dsh_app/ui/t3/t3_shell.dart';
 import 'package:dsh_app/ui/t3/t3_transcript.dart';
+import 'package:dsh_app/ui/theme/app_theme.dart';
 import 'package:dsh_app/ui/web/mode_home.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,7 +26,7 @@ class _Workspace extends T3WorkspaceController {
 }
 
 Widget _app(Widget child) => MaterialApp(locale: const Locale('en'), localizationsDelegates: L10n.localizationsDelegates,
-  supportedLocales: L10n.supportedLocales, home: child);
+  supportedLocales: L10n.supportedLocales, theme: buildLightTheme(), home: child);
 
 void main() {
   testWidgets('selected T3 replaces native and web DSH homes', (tester) async {
