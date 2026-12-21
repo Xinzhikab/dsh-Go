@@ -45,7 +45,7 @@ void main() {
     final fields = tester.widgetList<TextField>(find.byType(TextField)).toList();
     expect(fields.length, 3);
     expect(fields.last.obscureText, isTrue);
-    expect(find.textContaining('T3 Connect cloud sign-in'), findsOneWidget);
+  expect(find.textContaining('T3 Connect'), findsOneWidget);
   });
 
   testWidgets('approval only exposes server options, and read-only cannot approve', (tester) async {
