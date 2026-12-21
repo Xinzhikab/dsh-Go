@@ -241,6 +241,8 @@ def verify_apk(apk, aapt2, apksigner, expected, certificate):
     signed = subprocess.check_output([str(apksigner), "verify", "--print-certs", str(apk)], text=True)
     fingerprints = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([0-9a-fA-F]+)", signed)
     if [fingerprint.lower() for fingerprint in fingerprints] != [certificate]:
+        print("Expected public certificate SHA256:", certificate, flush=True)
+        print("apksigner public verification report:", signed, flush=True)
         raise ValueError("APK was not signed with the configured personal certificate")
     with zipfile.ZipFile(apk) as archive:
         entries = zip_entries(archive)
