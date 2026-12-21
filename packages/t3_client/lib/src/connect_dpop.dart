@@ -111,7 +111,7 @@ class T3DpopSigner {
     final generator = ECKeyGenerator()
       ..init(ParametersWithRandom(ECKeyGeneratorParameters(curve), _random()));
     final pair = generator.generateKeyPair();
-    final privateKey = pair.privateKey as ECPrivateKey;
+    final privateKey = pair.privateKey;
     final q = pair.publicKey.Q;
     final d = _fixed(privateKey.d!, 32);
     final x = _fixed(q!.x!.toBigInteger()!, 32);
