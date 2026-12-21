@@ -228,10 +228,11 @@ class PersonalBuildTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "signing material"):
                 personal.verify_apk(apk, "aapt2", "apksigner", {}, "a" * 64)
 
-    def test_workflow_has_only_read_permissions_manual_trigger_and_scoped_artifacts(self):
+    def test_workflow_has_read_permissions_feature_branch_trigger_and_scoped_artifacts(self):
         workflow = (ROOT / ".github/workflows/t3-personal.yml").read_text()
         self.assertIn("workflow_dispatch:", workflow)
-        self.assertNotIn("push:", workflow)
+        self.assertIn("branches: [feat/t3-native-host]", workflow)
+        self.assertNotIn("pull_request_target:", workflow)
         self.assertIn("contents: read", workflow)
         self.assertNotIn("contents: write", workflow)
         self.assertIn("GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}", workflow)
