@@ -7,7 +7,6 @@ import 'package:t3_client/t3_client.dart';
 import '../../l10n/t3_text.dart';
 import '../../state/t3_connect_state.dart';
 import '../shell/page_frame.dart';
-import 't3_environment_page.dart';
 
 class T3ConnectPage extends ConsumerStatefulWidget {
   const T3ConnectPage({super.key, this.fromEnvironmentPage = false});
