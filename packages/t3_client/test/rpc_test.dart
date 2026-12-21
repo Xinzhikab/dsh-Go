@@ -133,7 +133,7 @@ void main() {
         pingTimeout: const Duration(milliseconds: 10));
     final failure = Completer<T3Exception>();
     final sub = rpc.subscribe('orchestration.subscribeShell', {}).listen((_) {},
-        onError: (T3Exception e) => failure.complete(e));
+        onError: (Object e) => failure.complete(e as T3Exception));
     expect((await failure.future).code, 'heartbeat_timeout');
     expect(socket.sent.any((e) => e['_tag'] == 'Ping'), true);
     await sub.cancel();
