@@ -35,10 +35,12 @@ class T3Transcript extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
       itemCount: rows.length + 2,
       itemBuilder: (context, index) {
-        if (index == 0) return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(detail.thread['title'] as String? ?? detail.thread['id'] as String, style: Theme.of(context).textTheme.titleLarge),
-          if (detail.hasMore) Center(child: TextButton(onPressed: loadingHistory ? null : onHistory, child: Text(text.history))),
-        ]);
+        if (index == 0) {
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(detail.thread['title'] as String? ?? detail.thread['id'] as String, style: Theme.of(context).textTheme.titleLarge),
+            if (detail.hasMore) Center(child: TextButton(onPressed: loadingHistory ? null : onHistory, child: Text(text.history))),
+          ]);
+        }
         if (index == rows.length + 1) return const SizedBox(height: 12);
         final row = rows[index - 1];
         if (row['type'] == 'approval_request' || row['type'] == 'user_input_request') {

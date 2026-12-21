@@ -206,7 +206,7 @@ class T3WorkspaceController extends Notifier<T3WorkspaceState> {
     }
   }
 
-  static String _code(Object error) => error is T3Exception ? error.code : error is StateError ? '${error.message}' : 't3-operation-failed';
+  static String _code(Object error) => error is T3Exception ? error.code : error is StateError ? error.message.toString() : 't3-operation-failed';
 }
 
 final t3WorkspaceProvider = NotifierProvider.autoDispose<T3WorkspaceController, T3WorkspaceState>(T3WorkspaceController.new);

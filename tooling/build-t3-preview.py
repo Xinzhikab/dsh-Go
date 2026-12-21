@@ -58,6 +58,9 @@ def copy_sources(source, target):
                                      "whale-girl.zip", "__pycache__")
     for relative in ("app", "packages", "runtime/agent-host"):
         shutil.copytree(source / relative, target / relative, ignore=ignored)
+    support = source / "tooling/companion"
+    if support.is_dir():
+        shutil.copytree(support, target / "tooling/companion", ignore=ignored)
 
 
 def neutral_image(path):

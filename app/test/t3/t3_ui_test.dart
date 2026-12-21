@@ -1,5 +1,4 @@
 import 'package:dsh_app/l10n/l10n.dart';
-import 'package:dsh_app/remote/t3/t3_projection.dart';
 import 'package:dsh_app/state/t3_hosts_state.dart';
 import 'package:dsh_app/state/t3_workspace_state.dart';
 import 'package:dsh_app/ui/t3/t3_environment_page.dart';

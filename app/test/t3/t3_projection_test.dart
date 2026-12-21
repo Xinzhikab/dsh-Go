@@ -55,4 +55,14 @@ void main() {
     expect(next.apply(event).messages.single['text'], 'hi!');
     expect(() => next.apply({...event, 'sequence': 15, 'offset': 0}), throwsStateError);
   });
+
+  test('stop targets the observed running turn rather than a later queued input', () {
+    final detail = T3ThreadDetail.snapshot({'snapshotSequence': 10, 'projection': {
+      'thread': {'id': 'thread'}, 'runs': [
+        {'id': 'running', 'status': 'running'},
+        {'id': 'queued', 'status': 'queued'},
+      ],
+    }});
+    expect(detail.activeRunId, 'running');
+  });
 }

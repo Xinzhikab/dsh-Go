@@ -30,9 +30,9 @@ class T3Catalog {
   T3Catalog apply(T3Json item) {
     if (item['kind'] == 'snapshot') {
       if (item.containsKey('resolvedRepositoryIdentityRoots')) {
-        var merged = projects;
+        var merged = this.projects;
         for (final project in t3Rows(t3Map(item['snapshot'])['projects'])) { merged = _put(merged, project); }
-        return T3Catalog(sequence: sequence, projects: merged, threads: threads);
+        return T3Catalog(sequence: sequence, projects: merged, threads: this.threads);
       }
       final next = T3Catalog.snapshot(t3Map(item['snapshot']));
       return next.sequence >= sequence ? next : this;
@@ -81,7 +81,7 @@ class T3ThreadDetail {
   String? get activeRunId {
     final runs = t3Rows(projection['runs']);
     for (final run in runs.reversed) {
-      if (const ['preparing', 'running', 'starting', 'queued', 'waiting'].contains(run['status'])) return run['id'] as String;
+      if (const ['preparing', 'running', 'starting', 'waiting'].contains(run['status'])) return run['id'] as String;
     }
     return null;
   }
@@ -144,11 +144,13 @@ class T3ThreadDetail {
       final mirror = item['mirrorItemId'] as String?;
       if (mirror != null) projection['turnItems'] = _delta(t3Rows(projection['turnItems']), mirror, item);
       final targetId = item['target'] == 'turn-item' ? item['id'] : mirror;
-      if (targetId != null) projection['visibleTurnItems'] = [
-        for (final row in t3Rows(projection['visibleTurnItems']))
-          if (row['sourceThreadId'] == thread['id'] && row['sourceItemId'] == targetId)
-            {...row, 'item': _append(t3Map(row['item']), item)} else row,
-      ];
+      if (targetId != null) {
+        projection['visibleTurnItems'] = [
+          for (final row in t3Rows(projection['visibleTurnItems']))
+            if (row['sourceThreadId'] == thread['id'] && row['sourceItemId'] == targetId)
+              {...row, 'item': _append(t3Map(row['item']), item)} else row,
+        ];
+      }
     }
     return T3ThreadDetail(sequence: next, projection: projection, cursor: cursor, hasMore: hasMore);
   }
