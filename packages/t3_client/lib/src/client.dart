@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'connect_dpop.dart';
 import 'models.dart';
 import 'rpc.dart';
 import 'transport.dart';
@@ -11,15 +12,31 @@ class T3Client {
     this.expectedEnvironmentId,
     bool allowInsecureLocalNetwork = false,
     this.requestTimeout = const Duration(seconds: 15),
+    this.dpopSigner,
+    this.wsBaseUri,
+    this.connectionMethod = 'direct',
     T3Transport? transport,
   }) : _transport = transport ?? T3IoTransport(timeout: requestTimeout) {
     validateT3BaseUri(baseUri,
         allowInsecureLocalNetwork: allowInsecureLocalNetwork);
+    if (wsBaseUri != null) {
+      final socket = wsBaseUri!;
+      if (socket.scheme != 'ws' && socket.scheme != 'wss' &&
+          socket.scheme != 'http' && socket.scheme != 'https') {
+        throw const T3Exception('invalid_endpoint', 'Use a WS(S) socket endpoint.');
+      }
+      validateT3BaseUri(socket.replace(
+          scheme: socket.scheme == 'wss' || socket.scheme == 'https' ? 'https' : 'http',
+          path: ''), allowInsecureLocalNetwork: allowInsecureLocalNetwork);
+    }
   }
 
   final Uri baseUri;
   final String? expectedEnvironmentId;
   final Duration requestTimeout;
+  final T3DpopSigner? dpopSigner;
+  final Uri? wsBaseUri;
+  final String connectionMethod;
   final T3Transport _transport;
   T3AccessToken? _token;
   T3Json? _descriptor;
@@ -86,20 +103,70 @@ class T3Client {
             .map((e) => '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
             .join('&'));
     if (value['token_type'] != 'Bearer') {
-      throw const T3Exception('unsupported_auth', 'DPoP-bound credentials are not supported by this client.');
+      throw const T3Exception('unsupported_auth', 'The environment did not issue a Bearer credential.');
     }
+    _token = _tokenFromExchange(value, tokenType: 'Bearer');
+    // Keep the issued token even if this read fails: a one-time link was consumed.
+    await session();
+    return _token!;
+  }
+
+  /// Exchanges a bootstrap credential for a key-bound DPoP access token.
+  /// This intentionally does not connect the socket; callers may persist the token first.
+  Future<T3AccessToken> pairDpop({
+    required String credential,
+    String clientLabel = 'DSH Go',
+    List<String> scopes = const ['orchestration:read', 'orchestration:operate'],
+  }) async {
+    if (dpopSigner == null) {
+      throw const T3Exception('unsupported_auth', 'A DPoP signer is required for this session.');
+    }
+    if (isConnected || _connecting != null) {
+      throw const T3Exception('already_connected', 'Disconnect before pairing.');
+    }
+    if (credential.trim().isEmpty || scopes.isEmpty) {
+      throw const T3Exception('invalid_pairing', 'A pairing credential and explicit scopes are required.');
+    }
+    await descriptor();
+    final uri = baseUri.replace(path: '/oauth/token');
+    final proof = await dpopSigner!.createProof(method: 'POST', url: uri);
+    final fields = {
+      'grant_type': 'urn:ietf:params:oauth:grant-type:token-exchange',
+      'subject_token': credential.trim(),
+      'subject_token_type': 'urn:t3:params:oauth:token-type:environment-bootstrap',
+      'requested_token_type': 'urn:ietf:params:oauth:token-type:access_token',
+      'scope': scopes.join(' '),
+      'client_label': clientLabel,
+      'client_device_type': 'mobile',
+    };
+    final value = await _http('POST', '/oauth/token',
+        authenticated: false,
+        mutation: true,
+        dpopProof: proof,
+        contentType: 'application/x-www-form-urlencoded',
+        body: fields.entries
+            .map((e) => '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
+            .join('&'));
+    if (value['token_type'] != 'DPoP') {
+      throw const T3Exception('unsupported_auth', 'The environment did not issue a DPoP credential.');
+    }
+    final token = _tokenFromExchange(value, tokenType: 'DPoP');
+    _token = token;
+    await session();
+    return _token!;
+  }
+
+  T3AccessToken _tokenFromExchange(T3Json value, {required String tokenType}) {
     final lifetime = value['expires_in'];
     if (lifetime is! num || !lifetime.isFinite || lifetime <= 0) {
       throw const T3Exception('invalid_response', 'T3 returned an invalid token expiry.');
     }
-    _token = T3AccessToken(
+    return T3AccessToken(
       accessToken: t3String(value, 'access_token'),
       expiresAt: DateTime.now().toUtc().add(Duration(milliseconds: (lifetime * 1000).floor())),
       scopes: t3String(value, 'scope').split(RegExp(r'\s+')),
+      tokenType: tokenType,
     );
-    // Keep the issued token even if this read fails: a one-time link was consumed.
-    await session();
-    return _token!;
   }
 
   Future<T3Json> session() async {
@@ -107,9 +174,12 @@ class T3Client {
     if (value['authenticated'] != true) {
       throw const T3Exception('auth_required', 'T3 did not accept the saved credential.');
     }
-    if (value['sessionMethod'] != 'bearer-access-token' ||
+    final expectedMethod = _token!.tokenType == 'DPoP'
+        ? 'dpop-access-token'
+        : 'bearer-access-token';
+    if (value['sessionMethod'] != expectedMethod ||
         t3Object(value['auth'])['policy'] == 'unsafe-no-auth') {
-      throw const T3Exception('unsupported_auth', 'An authenticated Bearer session is required.');
+      throw const T3Exception('unsupported_auth', 'The environment returned an unsupported authentication session.');
     }
     final current = _token!;
     _token = T3AccessToken(
@@ -119,6 +189,7 @@ class T3Client {
           : current.expiresAt,
       scopes: (value['scopes'] as List? ?? current.scopes).cast<String>(),
       permissions: (value['permissions'] as List?)?.cast<String>(),
+      tokenType: current.tokenType,
     );
     return value;
   }
@@ -176,17 +247,25 @@ class T3Client {
       ticket = await _http('POST', '/api/auth/websocket-ticket');
     }
     _checkGeneration(generation);
-    final uri = baseUri.replace(
-      scheme: baseUri.scheme == 'https' ? 'wss' : 'ws',
-      path: '/ws',
+    final socketOrigin = wsBaseUri ?? baseUri;
+    final socketPath = socketOrigin.path.isEmpty || socketOrigin.path == '/' ? '/ws' : socketOrigin.path;
+    var uri = socketOrigin.replace(
+      scheme: socketOrigin.scheme == 'https' || socketOrigin.scheme == 'wss' ? 'wss' : 'ws',
+      path: socketPath,
       queryParameters: {
         'wsTicket': t3String(ticket, 'ticket'),
         'orchestrationProtocol': '2',
         'clientSurface': 'mobile',
         'clientDeviceType': 'phone',
-        'connectionMethod': 'direct',
+        'connectionMethod': connectionMethod,
       },
     );
+    if (_token!.tokenType == 'DPoP') {
+      final proofUrl = uri.replace(scheme: uri.scheme == 'wss' ? 'https' : 'http', query: null);
+      final proof = await dpopSigner!.createProof(
+          method: 'GET', url: proofUrl, accessToken: t3String(ticket, 'ticket'));
+      uri = uri.replace(queryParameters: {...uri.queryParameters, 'dpop': proof});
+    }
     T3Socket socket;
     try {
       socket = await _transport.connect(uri);
@@ -338,6 +417,7 @@ class T3Client {
   Future<T3Json> _http(String method, String path,
       {bool authenticated = true,
       bool mutation = false,
+      String? dpopProof,
       List<String>? pathSegments,
       Map<String, String>? query,
       String? contentType,
@@ -347,20 +427,30 @@ class T3Client {
       'accept': 'application/json',
       'x-t3-orchestration-protocol': '2',
       if (contentType != null) 'content-type': contentType,
+      if (dpopProof != null) 'dpop': dpopProof,
     };
+    final uri = pathSegments == null
+        ? baseUri.replace(path: path, queryParameters: query)
+        : baseUri.replace(pathSegments: pathSegments, queryParameters: query);
     if (authenticated) {
       if (_descriptor == null) await descriptor();
       final credential = _token;
       if (credential == null || credential.isExpired) {
         throw const T3Exception('auth_required', 'Pair again with T3; the saved token is missing or expired.');
       }
-      headers['authorization'] = 'Bearer ${credential.accessToken}';
+      if (credential.tokenType == 'DPoP') {
+        if (dpopSigner == null) {
+          throw const T3Exception('unsupported_auth', 'A DPoP signer is required for this session.');
+        }
+        headers['authorization'] = 'DPoP ${credential.accessToken}';
+        headers['dpop'] = dpopProof ?? await dpopSigner!.createProof(
+            method: method, url: uri, accessToken: credential.accessToken);
+      } else {
+        headers['authorization'] = 'Bearer ${credential.accessToken}';
+      }
     }
     T3HttpResponse response;
     try {
-      final uri = pathSegments == null
-          ? baseUri.replace(path: path, queryParameters: query)
-          : baseUri.replace(pathSegments: pathSegments, queryParameters: query);
       response = await _transport.request(method, uri,
           headers: headers, body: body).timeout(requestTimeout);
     } catch (_) {

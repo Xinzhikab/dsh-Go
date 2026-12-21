@@ -8,6 +8,8 @@ import 'package:t3_client/t3_client.dart' show T3AccessToken, T3Client, T3Except
 import '../remote/t3/t3_projection.dart';
 import 'hosts_state.dart';
 import 't3_hosts_state.dart';
+import 't3_connect_state.dart';
+import 't3_connect_transport.dart';
 
 export '../remote/t3/t3_projection.dart';
 
@@ -43,12 +45,18 @@ class T3WorkspaceController extends Notifier<T3WorkspaceState> {
   T3Client? _client;
   final _subscriptions = <StreamSubscription<T3Json>>[];
   StreamSubscription<T3Json>? _thread;
+  Timer? _renewal;
   int _epoch = 0;
   int _threadEpoch = 0;
 
   @override
   T3WorkspaceState build() {
     final environment = ref.watch(t3HostsProvider.select((state) => state.selected));
+    if (environment?.isCloud == true) {
+      ref.listen(t3ConnectProvider.select((value) => value.token?.accountId), (previous, next) {
+        if (next != environment!.cloudAccountId && ref.mounted) _disconnected('cloud_account_mismatch');
+      });
+    }
     ref.onDispose(_release);
     if (environment != null) Future<void>.microtask(() async { if (ref.mounted) await reconnect(); });
     return const T3WorkspaceState();
@@ -57,6 +65,8 @@ class T3WorkspaceController extends Notifier<T3WorkspaceState> {
   void _release() {
     _epoch++;
     _threadEpoch++;
+    _renewal?.cancel();
+    _renewal = null;
     for (final subscription in _subscriptions) { unawaited(subscription.cancel()); }
     _subscriptions.clear();
     unawaited(_thread?.cancel());
@@ -69,7 +79,7 @@ class T3WorkspaceController extends Notifier<T3WorkspaceState> {
 
   bool _owns(int epoch) => ref.mounted && epoch == _epoch;
 
-  Future<void> reconnect() async {
+  Future<void> reconnect({bool renewCloudToken = false}) async {
     final environment = ref.read(t3HostsProvider).selected;
     if (environment == null) return;
     final selectedThread = state.threadId;
@@ -77,20 +87,42 @@ class T3WorkspaceController extends Notifier<T3WorkspaceState> {
     final epoch = _epoch;
     state = state.copyWith(phase: T3Phase.connecting, writing: false, errorCode: () => null);
     try {
-      final client = _client = ref.read(t3ClientFactoryProvider)(environment);
+      final T3Client client;
+      if (environment.isCloud) {
+        final accountId = environment.cloudAccountId!;
+        final connect = ref.read(t3ConnectProvider.notifier);
+        final cloudToken = await connect.freshTokenForAccount(accountId);
+        client = await ref.read(t3ConnectTransportProvider).clientFor(
+          environment,
+          cloudToken: cloudToken,
+          renew: renewCloudToken,
+          persist: (operation) => connect.persistForCurrentAccount(cloudToken, operation),
+        );
+      } else {
+        client = ref.read(t3ClientFactoryProvider)(environment);
+      }
+      if (!_owns(epoch)) { await client.close(); return; }
+      _client = client;
       final raw = await ref.read(secretStoreProvider).read(environment.secretKey);
       final pending = await ref.read(secretStoreProvider).read(environment.pendingWriteKey);
       if (!_owns(epoch)) return;
       state = state.copyWith(writeOutcomeUnknown: pending != null);
-      if (raw == null) throw StateError('t3-pairing-required');
-      final token = T3AccessToken.fromJson(t3Map(jsonDecode(raw)));
+      if (raw == null && client.token == null) throw StateError('t3-pairing-required');
+      final token = client.token ?? T3AccessToken.fromJson(t3Map(jsonDecode(raw!)));
       if (token.isExpired) throw StateError('t3-token-expired');
-      client.restoreToken(token);
+      if (client.token == null) client.restoreToken(token);
       await client.connect();
       if (!_owns(epoch)) return;
       final catalog = T3Catalog.snapshot(await client.shellSnapshot());
       if (!_owns(epoch)) return;
       state = state.copyWith(phase: T3Phase.live, catalog: catalog, canOperate: (client.token ?? token).allows('orchestration:operate'));
+      if (environment.isCloud) {
+        final remaining = (client.token ?? token).expiresAt.difference(DateTime.now().toUtc());
+        final renewal = remaining > const Duration(hours: 1) ? const Duration(hours: 1) : remaining;
+        _renewal = Timer(renewal > Duration.zero ? renewal : Duration.zero, () {
+          if (_owns(epoch)) unawaited(reconnect(renewCloudToken: true));
+        });
+      }
       _subscriptions.add(client.subscribeShell(afterSequence: catalog.sequence).listen((item) {
         if (!_owns(epoch)) return;
         if (item['kind'] == 'snapshot-required') { _disconnected('t3-snapshot-required'); return; }
@@ -106,6 +138,10 @@ class T3WorkspaceController extends Notifier<T3WorkspaceState> {
       }, onError: (Object error) { if (_owns(epoch)) _disconnected(_code(error)); }));
       if (selectedThread != null) await selectThread(selectedThread);
     } catch (error) {
+      if (_client != null && !_client!.isConnected) {
+        unawaited(_client!.close());
+        _client = null;
+      }
       if (_owns(epoch)) _disconnected(_code(error));
     }
   }

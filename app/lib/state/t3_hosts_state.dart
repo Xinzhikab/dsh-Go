@@ -6,16 +6,31 @@ import 'package:t3_client/t3_client.dart';
 
 import '../remote/t3/t3_environment.dart';
 import 'hosts_state.dart';
+import 't3_connect_transport.dart';
 
 export '../remote/t3/t3_environment.dart';
 
 typedef T3ClientFactory = T3Client Function(T3Environment environment);
 
-final t3ClientFactoryProvider = Provider<T3ClientFactory>((ref) => (environment) => T3Client(
-  baseUri: environment.baseUri,
-  expectedEnvironmentId: environment.environmentId.isEmpty ? null : environment.environmentId,
-  allowInsecureLocalNetwork: environment.allowInsecureLocalNetwork,
-));
+final t3ClientFactoryProvider = Provider<T3ClientFactory>((ref) => (environment) {
+  // Cloud environments must be assembled by the DPoP transport seam. Never
+  // silently downgrade a Connect environment to an Authorization Bearer client.
+  if (environment.isCloud) throw StateError('t3-cloud-connector-required');
+  return T3Client(
+    baseUri: environment.baseUri,
+    expectedEnvironmentId: environment.environmentId.isEmpty ? null : environment.environmentId,
+    allowInsecureLocalNetwork: environment.allowInsecureLocalNetwork,
+  );
+});
+
+/// Main-agent seam for constructing a DPoP-backed client for a Connect
+/// environment. The UI never turns a cloud token into a Bearer credential.
+typedef T3ConnectConnector = Future<void> Function(CloudToken token, CloudEnvironment environment);
+
+final t3ConnectConnectorProvider = Provider<T3ConnectConnector>((ref) {
+  final transport = ref.read(t3ConnectTransportProvider);
+  return transport.connect;
+});
 
 class T3HostsState {
   const T3HostsState({this.environments = const [], this.selectedId, this.loaded = false, this.errorCode});
@@ -131,6 +146,30 @@ class T3HostsController extends Notifier<T3HostsState> {
     ], state.selectedId == environment.id ? null : state.selectedId);
     await ref.read(secretStoreProvider).delete(environment.secretKey);
     await ref.read(secretStoreProvider).delete(environment.pendingWriteKey);
+  }
+
+  Future<void> saveCloudEnvironment(T3Environment environment) async {
+    await ready;
+    if (!ref.mounted || !state.loaded) throw StateError('t3-storage-read-failed');
+    _touched = true;
+    await _persist([
+      for (final saved in state.environments) if (saved.id != environment.id) saved,
+      environment,
+    ], environment.id);
+  }
+
+  /// Sign-out removes only Connect identities and leaves hand-paired hosts.
+  Future<void> clearCloudEnvironments() async {
+    await ready;
+    if (!ref.mounted || !state.loaded) throw StateError('t3-storage-read-failed');
+    final cloud = state.environments.where((environment) => environment.isCloud).toList();
+    for (final environment in cloud) {
+      await ref.read(secretStoreProvider).delete(environment.secretKey);
+      await ref.read(secretStoreProvider).delete(environment.pendingWriteKey);
+    }
+    _touched = true;
+    final remaining = state.environments.where((environment) => !environment.isCloud).toList();
+    await _persist(remaining, remaining.any((e) => e.id == state.selectedId) ? state.selectedId : null);
   }
 }
 

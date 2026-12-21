@@ -6,7 +6,7 @@
   "t3Credential": "配对凭据",
   "t3Connect": "配对并连接",
   "t3PairingHelp": "在 T3 主机上生成配对凭据后粘贴到这里。只通过官方配对端点交换，访问凭据保存在系统安全存储中。",
-  "t3CloudUnsupported": "当前支持 HTTPS 直连和手动允许的局域网 HTTP；尚不支持 T3 Connect 云登录或 DPoP 配对。",
+  "t3CloudUnsupported": "用于 HTTPS 直连或明确允许的局域网 HTTP。云登录请使用下方 T3 Connect。",
   "t3AllowHttp": "允许不加密的局域网 HTTP（仅可信网络）",
   "t3HttpWarning": "HTTP 会让同一网络上的其他人有机会读取配对凭据和聊天。请优先使用 HTTPS。",
   "t3Invalid": "请填写名称、有效地址和配对凭据。",
@@ -33,5 +33,6 @@
   "t3You": "你",
   "t3Waiting": "等待主机更新…",
   "t3Settings": "环境连接设置",
-  "t3NativeThreads": "已有项目与会话 · 原生聊天"
+  "t3NativeThreads": "已有项目与会话 · 原生聊天",
+  "t3ConnectCloud": "T3 Connect", "t3CloudLogin": "使用 T3 Connect 登录", "t3CloudLoginHelp": "安全登录以发现你的 T3 环境。应用会打开外部浏览器，不会读取你的密码。", "t3CloudUserCode": "用户代码", "t3CloudOpenBrowser": "打开浏览器授权", "t3CloudCancel": "取消登录", "t3CloudSigningIn": "等待授权…", "t3CloudSignedIn": "已登录 T3 Connect", "t3CloudSignOut": "退出登录", "t3CloudEnvironments": "没有找到云环境。", "t3CloudConnect": "连接", "t3CloudUnknownStatus": "状态未知", "t3CloudOnline": "在线", "t3CloudOffline": "离线"
 }

@@ -57,13 +57,21 @@ class T3AccessToken {
     required this.expiresAt,
     required List<String> scopes,
     List<String>? permissions,
-  })  : scopes = List.unmodifiable(scopes),
-        permissions = permissions == null ? null : List.unmodifiable(permissions);
+    this.tokenType = 'Bearer',
+  }) : scopes = List.unmodifiable(scopes),
+       permissions = permissions == null ? null : List.unmodifiable(permissions) {
+    if (tokenType != 'Bearer' && tokenType != 'DPoP') {
+      throw const T3Exception('unsupported_auth', 'Unsupported T3 access token type.');
+    }
+  }
 
   final String accessToken;
   final DateTime expiresAt;
   final List<String> scopes;
   final List<String>? permissions;
+  /// OAuth token binding type. Older stored credentials omitted this and are Bearer.
+  final String tokenType;
+  String get type => tokenType;
 
   bool get isExpired => !DateTime.now().toUtc().isBefore(expiresAt.toUtc());
   bool allows(String scope) => (permissions ?? scopes).contains(scope);
@@ -72,15 +80,23 @@ class T3AccessToken {
         'accessToken': accessToken,
         'expiresAt': expiresAt.toUtc().toIso8601String(),
         'scopes': scopes,
+        'type': tokenType,
         if (permissions != null) 'permissions': permissions,
       };
 
-  factory T3AccessToken.fromJson(T3Json json) => T3AccessToken(
-        accessToken: t3String(json, 'accessToken'),
-        expiresAt: DateTime.parse(t3String(json, 'expiresAt')).toUtc(),
-        scopes: (json['scopes'] as List).cast<String>(),
-        permissions: (json['permissions'] as List?)?.cast<String>(),
-      );
+  factory T3AccessToken.fromJson(T3Json json) {
+    final tokenType = json['type'] ?? 'Bearer';
+    if (tokenType is! String || (tokenType != 'Bearer' && tokenType != 'DPoP')) {
+      throw const T3Exception('invalid_response', 'T3 returned an invalid token type.');
+    }
+    return T3AccessToken(
+      accessToken: t3String(json, 'accessToken'),
+      expiresAt: DateTime.parse(t3String(json, 'expiresAt')).toUtc(),
+      scopes: (json['scopes'] as List).cast<String>(),
+      permissions: (json['permissions'] as List?)?.cast<String>(),
+      tokenType: tokenType,
+    );
+  }
 
   @override
   String toString() => 'T3AccessToken([redacted])';

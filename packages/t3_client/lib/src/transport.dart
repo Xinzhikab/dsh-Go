@@ -5,9 +5,10 @@ import 'dart:io';
 import 'models.dart';
 
 class T3HttpResponse {
-  const T3HttpResponse(this.statusCode, this.body);
+  const T3HttpResponse(this.statusCode, this.body, {this.headers = const {}});
   final int statusCode;
   final String body;
+  final Map<String, String> headers;
 }
 
 abstract interface class T3Socket {
@@ -47,7 +48,11 @@ class T3IoTransport implements T3Transport {
         if (body != null) request.add(utf8.encode(body));
         final response = await request.close();
         final text = await utf8.decoder.bind(response).join();
-        return T3HttpResponse(response.statusCode, text);
+        final responseHeaders = <String, String>{};
+        response.headers.forEach((key, values) {
+          responseHeaders[key.toLowerCase()] = values.join(', ');
+        });
+        return T3HttpResponse(response.statusCode, text, headers: responseHeaders);
       })().timeout(timeout);
     } on TimeoutException {
       expired = true;

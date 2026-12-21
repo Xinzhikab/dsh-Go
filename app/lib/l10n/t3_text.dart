@@ -42,4 +42,21 @@ class T3Text {
   String get waiting => _l10n.t3Waiting;
   String get settings => _l10n.t3Settings;
   String get nativeThreads => _l10n.t3NativeThreads;
+  String get connectCloud => _l10n.t3ConnectCloud;
+  String get cloudLogin => _l10n.t3CloudLogin;
+  String get cloudLoginHelp => _l10n.t3CloudLoginHelp;
+  String get cloudUserCode => _l10n.t3CloudUserCode;
+  String get cloudOpenBrowser => _l10n.t3CloudOpenBrowser;
+  String get cloudCancel => _l10n.t3CloudCancel;
+  String get cloudSigningIn => _l10n.t3CloudSigningIn;
+  String get cloudSignedIn => _l10n.t3CloudSignedIn;
+  String get cloudSignOut => _l10n.t3CloudSignOut;
+  String get cloudEnvironments => _l10n.t3CloudEnvironments;
+  String get cloudConnect => _l10n.t3CloudConnect;
+  String get cloudUnknownStatus => _l10n.t3CloudUnknownStatus;
+  String cloudStatus(String status) => switch (status) {
+    'online' || 'live' || 'ready' => _l10n.t3CloudOnline,
+    'offline' || 'disconnected' => _l10n.t3CloudOffline,
+    _ => cloudUnknownStatus,
+  };
 }
