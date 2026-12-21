@@ -394,7 +394,7 @@ class _RootGateState extends ConsumerState<RootGate> {
       // First run is over (finished while away, or a remote host instead).
       if (!_beside) return unawaited(_prefs.setSetupStep(null));
       switch (setupRuntimeOf(status)) {
-        case SetupRuntime.absent:
+        case SetupRuntime.absent when status.bundledVersion != null:
           _startUnpack();
         case SetupRuntime.ready when _step != OnboardingStep.finishing:
           _startEngineBeside();

@@ -117,6 +117,7 @@ class _OnboardingFlowState extends State<OnboardingFlow> {
         onDone: widget.onFinished ?? widget.onRuntimeDone,
         waiting: true,
         onRemote: widget.onRemote,
+        onT3: widget.onT3,
       ),
     };
     // The step bar counts first run's questions: where DSH runs, what to put

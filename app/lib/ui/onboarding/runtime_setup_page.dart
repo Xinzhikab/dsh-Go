@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
+import '../../l10n/t3_text.dart';
 import '../../runtime/runtime_bridge.dart';
 import '../../runtime/runtime_state.dart';
 import '../../state/android_features.dart';
@@ -98,8 +99,8 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
     _upgrade = status.phase == RuntimePhase.notInstalled && status.installedVersion != null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final phase = ref.read(localRuntimeProvider).status.phase;
-      if (phase == RuntimePhase.notInstalled && !_asks) _install();
+      final status = ref.read(localRuntimeProvider).status;
+      if (status.phase == RuntimePhase.notInstalled && status.bundledVersion != null && !_asks) _install();
     });
   }
 
@@ -127,6 +128,8 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
             ? _SetupView.failed
             : _asks && !_installRequested
             ? _SetupView.choose
+            : status.bundledVersion == null
+            ? _SetupView.failed
             : _SetupView.waiting,
     };
   }
@@ -171,8 +174,8 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
               leading: widget.leading,
               onLocal: widget.onLocal ?? () => _install(),
               onRemote: widget.onRemote!,
-               onTavern: widget.onTavern,
-               onT3: widget.onT3,
+              onTavern: widget.onTavern,
+              onT3: widget.onT3,
             )
           : KeyedSubtree(key: const ValueKey('progress'), child: _progress(context, state, view)),
     );
@@ -353,6 +356,8 @@ class _RuntimeSetupPageState extends ConsumerState<RuntimeSetupPage> {
               child: Text(l10n.localEnvUseRemote),
             ),
           ),
+        if (view == _SetupView.failed && widget.onT3 != null)
+          Center(child: TextButton(onPressed: widget.onT3, child: Text(T3Text(context).add))),
       ],
     );
   }
