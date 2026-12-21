@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:t3_client/t3_client.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../l10n/t3_text.dart';
 import '../../state/t3_connect_state.dart';
@@ -24,13 +23,6 @@ class _T3ConnectPageState extends ConsumerState<T3ConnectPage> {
   void initState() {
     super.initState();
     unawaited(ref.read(t3ConnectProvider.notifier).ready);
-  }
-
-  Future<void> _open(String value) async {
-    final uri = Uri.tryParse(value);
-    if (uri == null || !await launchUrl(uri, mode: LaunchMode.externalApplication)) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(T3Text(context).failure)));
-    }
   }
 
   Future<void> _connect(CloudEnvironment environment) async {
@@ -64,15 +56,6 @@ class _T3ConnectPageState extends ConsumerState<T3ConnectPage> {
           ],
           if (state.phase == T3ConnectPhase.authorizing) ...[
             Text(text.cloudSigningIn),
-            if (state.authorization case final authorization?) ...[
-              const SizedBox(height: 16),
-              SelectableText('${text.cloudUserCode}: ${authorization.userCode}', style: Theme.of(context).textTheme.titleLarge),
-              const SizedBox(height: 8),
-              Text(authorization.verificationUri),
-              const SizedBox(height: 12),
-              FilledButton.icon(onPressed: () => _open(authorization.verificationUriComplete ?? authorization.verificationUri),
-                icon: const Icon(Icons.open_in_browser), label: Text(text.cloudOpenBrowser)),
-            ],
             const SizedBox(height: 12),
             OutlinedButton(onPressed: controller.cancelAuthorization, child: Text(text.cloudCancel)),
           ],

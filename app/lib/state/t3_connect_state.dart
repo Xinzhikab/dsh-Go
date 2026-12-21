@@ -4,12 +4,13 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:t3_client/t3_client.dart';
 
+import '../remote/t3/clerk_auth.dart';
 import 'hosts_state.dart';
 import 't3_hosts_state.dart';
 import 't3_connect_transport.dart';
 
 final t3CloudAuthProvider = Provider<CloudAuthClient>((ref) {
-  final client = CloudAuthClient(config: CloudOAuthConfig.production());
+  final client = NativeClerkAuthClient();
   ref.onDispose(() => unawaited(client.close()));
   return client;
 });
@@ -83,6 +84,21 @@ class T3ConnectController extends Notifier<T3ConnectState> {
   }
 
   Future<CloudToken> freshTokenForAccount(String accountId) async {
+    final auth = ref.read(t3CloudAuthProvider);
+    if (auth is NativeClerkAuthClient) {
+      final refreshed = await auth.freshToken();
+      if (refreshed.accountId != accountId) {
+        throw const T3Exception('cloud_account_mismatch', 'Cloud identity changed.');
+      }
+      if (ref.mounted && state.token != null && state.token!.accountId == accountId) {
+        state = T3ConnectState(phase: T3ConnectPhase.signedIn, token: refreshed,
+          environments: state.environments, statuses: state.statuses);
+      }
+      await persistForCurrentAccount(state.token ?? refreshed, () async {
+        await ref.read(secretStoreProvider).write(tokenKey, jsonEncode(refreshed.toJson()));
+      });
+      return refreshed;
+    }
     final current = state.token;
     if (current == null || current.accountId != accountId) {
       throw const T3Exception('cloud_account_mismatch', 'Cloud identity changed.');
@@ -105,6 +121,22 @@ class T3ConnectController extends Notifier<T3ConnectState> {
   Future<void> _restore() async {
     final generation = _generation;
     try {
+      final auth = ref.read(t3CloudAuthProvider);
+      if (auth is NativeClerkAuthClient) {
+        final account = await auth.currentAccount();
+        if (!_current(generation)) return;
+        if (account == null) {
+          await ref.read(secretStoreProvider).delete(tokenKey);
+          state = const T3ConnectState(phase: T3ConnectPhase.signedOut);
+          return;
+        }
+        final token = await auth.freshToken();
+        if (token.accountId != account.id) {
+          throw const T3Exception('cloud_account_mismatch', 'Cloud identity changed.');
+        }
+        await _accept(token, generation);
+        return;
+      }
       final raw = await ref.read(secretStoreProvider).read(tokenKey);
       if (!_current(generation)) return;
       if (raw == null) {
@@ -131,6 +163,11 @@ class T3ConnectController extends Notifier<T3ConnectState> {
     state = const T3ConnectState(phase: T3ConnectPhase.authorizing);
     try {
       final auth = ref.read(t3CloudAuthProvider);
+      if (auth is NativeClerkAuthClient) {
+        final token = await auth.signInNative();
+        if (_current(generation)) await _accept(token, generation);
+        return;
+      }
       final authorization = await auth.beginDeviceAuthorization();
       if (!_current(generation)) return;
       state = T3ConnectState(phase: T3ConnectPhase.authorizing, authorization: authorization);
@@ -169,10 +206,15 @@ class T3ConnectController extends Notifier<T3ConnectState> {
     if (token == null || state.refreshing) return;
     state = T3ConnectState(phase: T3ConnectPhase.signedIn, token: token, refreshing: true);
     try {
-      if (token.isExpired) {
-        final accountId = token.accountId;
-        token = await ref.read(t3CloudAuthProvider).refresh(token);
-        if (token.accountId != accountId) throw const T3Exception('cloud_account_mismatch', 'Cloud identity changed.');
+      final accountId = token.accountId;
+      final auth = ref.read(t3CloudAuthProvider);
+      if (auth is NativeClerkAuthClient) {
+        token = await auth.freshToken();
+      } else if (token.isExpired) {
+        token = await auth.refresh(token);
+      }
+      if (token.accountId != accountId) throw const T3Exception('cloud_account_mismatch', 'Cloud identity changed.');
+      if (auth is NativeClerkAuthClient || token.isExpired == false && state.token != token) {
         await _mutate(() async {
           if (_current(generation)) await ref.read(secretStoreProvider).write(tokenKey, jsonEncode(token!.toJson()));
         });
@@ -206,19 +248,24 @@ class T3ConnectController extends Notifier<T3ConnectState> {
 
   Future<bool> connect(CloudEnvironment environment) async {
     final generation = _generation;
-    final token = state.token;
+    var token = state.token;
     if (token == null || environment.accountId != token.accountId || state.connectingId != null) return false;
-    state = T3ConnectState(phase: T3ConnectPhase.signedIn, token: token,
+    if (ref.read(t3CloudAuthProvider) is NativeClerkAuthClient) {
+      token = await freshTokenForAccount(token.accountId!);
+      if (!_current(generation)) return false;
+    }
+    final currentToken = token;
+    state = T3ConnectState(phase: T3ConnectPhase.signedIn, token: currentToken,
       environments: state.environments, statuses: state.statuses, connectingId: environment.environmentId);
     try {
       // The connector may use [persistForCurrentAccount], which itself queues
       // secure writes. Keep the network exchange outside this queue to avoid a
       // self-await deadlock; generation checks make late results harmless.
       if (!_current(generation)) return false;
-      await ref.read(t3ConnectConnectorProvider)(token, environment);
+      await ref.read(t3ConnectConnectorProvider)(currentToken, environment);
       if (!_current(generation)) return false;
       await _mutate(() async {
-        if (!_current(generation) || !isCurrentAccount(token)) return;
+        if (!_current(generation) || !isCurrentAccount(currentToken)) return;
         final id = base64Url.encode(utf8.encode('${environment.accountId}/${environment.environmentId}'));
         await ref.read(t3HostsProvider.notifier).saveCloudEnvironment(T3Environment(
           id: id,
@@ -233,12 +280,12 @@ class T3ConnectController extends Notifier<T3ConnectState> {
       });
       return _current(generation);
     } catch (error) {
-      if (_current(generation)) state = T3ConnectState(phase: T3ConnectPhase.signedIn, token: token,
+      if (_current(generation)) state = T3ConnectState(phase: T3ConnectPhase.signedIn, token: currentToken,
         environments: state.environments, statuses: state.statuses, errorCode: _code(error));
       return false;
     } finally {
       if (_current(generation) && state.connectingId != null) state = T3ConnectState(phase: T3ConnectPhase.signedIn,
-        token: token, environments: state.environments, statuses: state.statuses);
+          token: currentToken, environments: state.environments, statuses: state.statuses);
     }
   }
 
@@ -254,7 +301,12 @@ class T3ConnectController extends Notifier<T3ConnectState> {
         if (token?.accountId != null) await store.delete(dpopKey(token!.accountId!));
         await ref.read(t3HostsProvider.notifier).clearCloudEnvironments();
       });
-      if (revoke && token != null) await ref.read(t3CloudAuthProvider).revoke(token);
+      final auth = ref.read(t3CloudAuthProvider);
+      if (auth is NativeClerkAuthClient) {
+        await auth.signOutNative();
+      } else if (revoke && token != null) {
+        await auth.revoke(token);
+      }
     } catch (error) {
       if (_current(generation)) state = T3ConnectState(phase: T3ConnectPhase.signedOut, errorCode: _code(error));
     }

@@ -94,6 +94,10 @@
             <!-- No launcher intent-filter here: the launcher entries are the aliases below.
                  (MainActivity.getMetaData reads the meta-data above whichever alias opened it.) -->
         </activity>
+        <activity
+            android:name=".t3connect.T3ConnectClerkActivity"
+            android:exported="false"
+            android:theme="@style/LaunchTheme" />
 
         <!-- 桌面图标 (icons/LauncherIcons.kt): one launcher entry per icon, all opening MainActivity;
              exactly one is enabled. Each carries the long-press shortcuts (新对话, 语音输入;
