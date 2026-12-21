@@ -65,7 +65,7 @@ class T3ConnectController extends Notifier<T3ConnectState> {
   // a late network result cannot restore credentials after sign-out wins.
   Future<void> _mutate(Future<void> Function() operation) {
     final next = _mutations.then((_) => operation());
-    _mutations = next.then((_) {}, onError: (Object _, StackTrace __) {});
+    _mutations = next.then((_) {}, onError: (Object error, StackTrace stack) {});
     return next;
   }
 
@@ -280,12 +280,16 @@ class T3ConnectController extends Notifier<T3ConnectState> {
       });
       return _current(generation);
     } catch (error) {
-      if (_current(generation)) state = T3ConnectState(phase: T3ConnectPhase.signedIn, token: currentToken,
-        environments: state.environments, statuses: state.statuses, errorCode: _code(error));
+      if (_current(generation)) {
+        state = T3ConnectState(phase: T3ConnectPhase.signedIn, token: currentToken,
+          environments: state.environments, statuses: state.statuses, errorCode: _code(error));
+      }
       return false;
     } finally {
-      if (_current(generation) && state.connectingId != null) state = T3ConnectState(phase: T3ConnectPhase.signedIn,
-          token: currentToken, environments: state.environments, statuses: state.statuses);
+      if (_current(generation) && state.connectingId != null) {
+        state = T3ConnectState(phase: T3ConnectPhase.signedIn,
+            token: currentToken, environments: state.environments, statuses: state.statuses);
+      }
     }
   }
 

@@ -138,7 +138,7 @@ class T3ConnectTransport {
         if (!ref.read(t3ConnectProvider.notifier).isCurrentAccount(cloudToken)) {
           throw const T3Exception('cloud_account_mismatch', 'Cloud identity changed.');
         }
-        final write = () => ref.read(secretStoreProvider).write(environment.secretKey, jsonEncode(issued.toJson()));
+        Future<void> write() => ref.read(secretStoreProvider).write(environment.secretKey, jsonEncode(issued.toJson()));
         if (persist != null) {
           await persist(write);
         } else {
